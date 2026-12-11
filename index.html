@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duyong area map</title>
+<meta name="claude:search" content="A phone-first constituency map prototype for a state seat, with flood-risk zones, relief centres and households reported as needing help. Users sign in as the elected representative, staff or a citizen with an IC number, tap features for details, track case status and file new reports by tapping the map. Resembles a civic issue tracker or disaster-planning GIS dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm civic operations desk, clear and practical
+   IDEA: the flood-planning wall map in a district office, with pins and a case ledger beside it
+   PICTURE: the schematic Duyong map itself, sea and river in deep water blue, cases as pins
+   COLOUR and TYPE: white ground, deep water blue dominant, sand support, alert vermilion accent; Plus Jakarta Sans
+   LAYOUT: map first and large; ledger panel beside on wide screens, beneath on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1b24);--ink:light-dark(#10232e,#e6eef2);--mut:light-dark(#566a76,#9fb2bd);
+--sea:light-dark(#0b5a7a,#0a3d55);--sea2:light-dark(#d6ebf3,#123547);--land:light-dark(#f4efe4,#16262f);--land2:light-dark(#fbf8f1,#1b2e38);
+--line:light-dark(#d9dfe3,#28404d);--acc:#e2552f;--amb:#d98a12;--done:#5b7083;--card:light-dark(#f6f8f9,#132733)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(3vw,12px);background:var(--sea);color:#fff}
+header h1{font-size:19px;margin:0;font-weight:800;flex:1 1 auto}
+header small{display:block;font-weight:400;font-size:13px;opacity:.85}
+.chip{border:1px solid rgba(255,255,255,.45);border-radius:99px;padding:6px 12px;font-size:13px;background:transparent;color:#fff;min-height:36px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:1400px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.mapw{position:relative;background:var(--sea2);height:min(72vh,760px);min-height:360px;touch-action:none;overflow:hidden}
+@media(min-width:861px){.mapw{position:sticky;top:0;align-self:start;height:calc(100vh - 66px)}}
+@media(max-width:860px){.mapw{height:58vh}}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;background:var(--sea2)}
+.leaflet-container{font:inherit}.pi{display:grid;place-items:center;border-radius:6px;font-weight:800;font-size:12px;border:2px solid #0b5a7a}
+.mk{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}.mk.sq{border-radius:3px;transform:rotate(45deg)}
+.dl{background:none;border:0;box-shadow:none;font-weight:700;color:#10232e;text-shadow:0 0 3px #fff,0 0 3px #fff;font-size:12px;white-space:nowrap}
+.layers{position:absolute;z-index:500;top:8px;left:8px;right:120px;display:flex;flex-wrap:wrap;gap:6px}
+.layers button{border:0;border-radius:99px;padding:6px 11px;font-size:13px;background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.2);min-height:34px}
+.layers button[aria-pressed=false]{opacity:.55;text-decoration:line-through}
+.zoom{position:absolute;top:8px;right:8px;display:grid;gap:6px}
+.zoom button{width:44px;height:44px;border:0;border-radius:10px;background:var(--bg);font-size:20px;font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.note{position:absolute;z-index:500;left:8px;bottom:22px;font-size:12px;background:var(--bg);padding:4px 8px;border-radius:6px;opacity:.9;max-width:calc(100% - 16px)}
+.pinhint{position:absolute;z-index:600;left:50%;top:56px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:8px 14px;border-radius:99px;font-size:14px;font-weight:600;display:none}
+.picking .pinhint{display:block}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column}
+@media(max-width:860px){aside{border-left:0;border-top:1px solid var(--line)}}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.tabs button{flex:1;border:0;background:none;padding:12px 6px;font-weight:600;min-height:48px;border-bottom:3px solid transparent;color:var(--mut)}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+.pane{padding:16px max(3vw,14px) 28px;display:none}.pane.on{display:block}
+h2{font-size:22px;line-height:1.15;margin:0 0 4px;text-wrap:balance}
+h3{font-size:16px;margin:20px 0 8px}
+.mut{color:var(--mut);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi{background:var(--card);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:26px;line-height:1.1;white-space:nowrap}
+.kpi.hot{background:#ffd9cc;color:#4a1606}
+.gauge{background:var(--card);border-radius:10px;padding:12px}
+.bar{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--sea2) 0 66%,#ffe2a8 66% 83%,#ffc2b0 83%);position:relative;margin:8px 0 4px}
+.bar i{position:absolute;top:-4px;bottom:-4px;width:4px;border-radius:2px;background:var(--ink)}
+ul.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid var(--line)}
+.item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:10px 0;min-height:44px}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;margin-top:6px}
+.st{font-size:12px;font-weight:600;border-radius:99px;padding:2px 8px;white-space:nowrap;color:#fff}
+.st-new{background:var(--acc)}.st-progress{background:var(--amb)}.st-resolved{background:var(--done)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+select,input,textarea{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font-size:16px;width:100%;min-height:44px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.btn{border:0;border-radius:10px;padding:12px 16px;background:var(--acc);color:#fff;font-weight:700;min-height:44px}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.detail{position:absolute;z-index:700;left:8px;right:8px;bottom:36px;background:var(--bg);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.25);padding:12px 14px;display:none;max-height:55%;overflow:auto}
+.detail.on{display:block}
+.detail .x{float:right;border:0;background:none;font-size:22px;width:44px;height:44px;margin:-10px -10px 0 0}
+#login{position:fixed;inset:0;background:var(--sea);color:#fff;z-index:9;overflow:auto;display:flex;align-items:center;justify-content:center;padding:20px}
+#login .box{max-width:560px;width:100%}
+#login h2{font-size:clamp(30px,6vw,44px);margin-bottom:8px}
+.roles{display:grid;gap:10px;margin-top:18px}
+.role{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:14px;text-align:left;color:#fff;min-height:44px}
+.role b{display:block;font-size:18px}
+.role input{margin-top:8px;color:#10232e;background:#fff}
+.err{color:#ffd0c2;font-size:14px;min-height:20px;margin-top:6px}
+.lock{font-size:13px;margin-top:6px;padding:8px 10px;background:var(--card);border-radius:8px}
+img.prev{max-width:100%;border-radius:8px;margin-top:8px}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.6s ease-out infinite}@keyframes p{0%{r:6;opacity:.7}100%{r:22;opacity:0}}}
+</style>
+</head>
+<body>
+<div id="login" role="dialog" aria-modal="true" aria-labelledby="lt">
+ <div class="box">
+  <h2 id="lt">Duyong area map</h2>
+  <p>N.21 Duyong, Melaka. Flood planning and help-needed cases for the ADUN's office and residents. This is a clickable prototype: pick a demo user.</p>
+  <div class="roles">
+   <button class="role" data-role="adun"><b>ADUN</b>Sees all of Duyong only, every case, and can flag priorities.</button>
+   <button class="role" data-role="staff"><b>Staff</b>Same area, and can update the status of each case.</button>
+   <div class="role"><b>Resident</b>Enter your IC number to see your own area and reports.
+    <form id="icf" class="row" style="margin-top:4px"><input id="ic" inputmode="numeric" autocomplete="off" placeholder="e.g. 850312-04-5521" aria-label="IC number" style="flex:1 1 180px"><button class="btn" type="submit">Continue</button></form>
+    <div class="err" id="icerr"></div>
+    <div style="font-size:13px;opacity:.85">Demo ICs (made up): 850312-04-5521 (Semabok), 900101-04-1234 (Perigi Hang Tuah), 781120-04-3302 (Durian Daun).</div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<header>
+ <h1>Duyong area map<small id="who"></small></h1>
+ <button class="chip" id="out">Switch user</button>
+</header>
+<main>
+ <section class="mapw" id="mapw">
+  <div id="map" aria-label="Map of Duyong"></div>
+  <div class="layers" id="layers"></div>
+    <div class="pinhint">Tap the map to place the report</div>
+  <div class="detail" id="detail" aria-live="polite"></div>
+  <div class="note">Boundary, flood zones and sites are approximate until official SPR and JPS data is loaded.</div>
+ </section>
+ <aside>
+  <div class="tabs" role="tablist">
+   <button role="tab" data-t="ov" aria-selected="true">Overview</button>
+   <button role="tab" data-t="cs" aria-selected="false">Cases</button>
+   <button role="tab" data-t="rp" aria-selected="false">Report</button>
+  </div>
+  <div class="pane on" id="p-ov"></div>
+  <div class="pane" id="p-cs">
+   <h2 id="csh">Cases</h2>
+   <div class="filters"><select id="ft" aria-label="Type"></select><select id="fs" aria-label="Status"><option value="">All statuses</option><option value="new">New</option><option value="progress">In progress</option><option value="resolved">Resolved</option></select></div>
+   <ul class="list" id="clist"></ul>
+  </div>
+  <div class="pane" id="p-rp">
+   <h2>Report a problem</h2>
+   <p class="mut">Goes to the ADUN's office. Your report is only visible to you and the office.</p>
+   <form id="rf">
+    <label for="rt">What is it?</label><select id="rt" required></select>
+    <label for="rti">Short title</label><input id="rti" required maxlength="80" placeholder="e.g. Water entering house after rain">
+    <label for="rd">Details</label><textarea id="rd" rows="3" maxlength="600" placeholder="Who is affected, how bad, since when"></textarea>
+    <label for="rph">Photo (optional)</label><input id="rph" type="file" accept="image/*"><img id="prev" class="prev" alt="" hidden>
+    <label>Location</label>
+    <div class="row"><button type="button" class="btn alt" id="pick">Pick on map</button><span id="loc" class="mut">Not set</span></div>
+    <label for="rpn">Phone (optional)</label><input id="rpn" inputmode="tel" maxlength="20" placeholder="01x-xxx xxxx">
+    <p class="err" id="rerr" style="color:var(--acc)"></p>
+    <button class="btn" type="submit">Send report</button>
+   </form>
+  </div>
+ </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const coastY=x=>330+x*0.3286;
+const D=[
+ {id:'ddn',code:'138/21/02',name:'Durian Daun',school:'SK (P) Durian Daun',poly:[[0,40],[180,20],[190,210],[0,225]],c:[90,120]},
+ {id:'prt',code:'138/21/01',name:'Pengkalan Rama Tengah',school:'SMK Tun Tijah',poly:[[0,225],[190,210],[200,coastY(200)],[0,330]],c:[90,280]},
+ {id:'kps',code:'138/21/03',name:'Kg Padang Semabok',school:'SK Pendidikan Khas Melaka',poly:[[180,20],[400,10],[410,205],[190,210]],c:[295,110]},
+ {id:'sbk',code:'138/21/04',name:'Semabok',school:'SK Semabok',poly:[[190,210],[410,205],[420,coastY(420)],[200,coastY(200)]],c:[300,330]},
+ {id:'sdy',code:'138/21/06',name:'Seri Duyong',school:'SK Seri Duyong',poly:[[400,10],[640,30],[660,200],[410,205]],c:[530,100]},
+ {id:'pht',code:'138/21/05',name:'Perigi Hang Tuah',school:'SK Duyong',poly:[[410,205],[660,200],[640,coastY(640)],[420,coastY(420)]],c:[530,380]}];
+const OUT=[[0,40],[180,20],[400,10],[640,30],[660,200],[640,coastY(640)],[420,coastY(420)],[200,coastY(200)],[0,330]];
+const FZ=[
+ {id:'f1',name:'Lower Sungai Duyong floodplain',risk:'High',poly:[[500,290],[580,300],[625,420],[625,coastY(625)-4],[560,505],[520,400]],note:'Low ground beside the river. Duyong river deepening and widening for flood mitigation was reported in Sep 2022 (Sinar Harian). Extent shown is sample.'},
+ {id:'f2',name:'Pengkalan Rama Tengah drainage hotspot',risk:'Medium',poly:[[40,250],[150,240],[170,325],[60,335]],note:'Flash floods reported Sep 2024, blamed on an unsystematic drainage system (Bernama). Extent shown is sample.'},
+ {id:'f3',name:'Coastal high-tide strip',risk:'Medium',poly:[[200,coastY(200)-28],[420,coastY(420)-28],[420,coastY(420)],[200,coastY(200)]],note:'Sample zone for king-tide (air pasang besar) flooding along the shore.'},
+ {id:'f4',name:'Semabok low area',risk:'Low',poly:[[260,280],[360,275],[370,340],[270,345]],note:'Sample zone. Replace with JPS flood-prone area data.'}];
+const RC={High:'#e2552f',Medium:'#d98a12',Low:'#3f8fb0'};
+const PPS=[
+ {name:'SK Duyong',x:535,y:240,state:'Used as relief centre (PPS) in the 6 Mar 2025 floods (RTM).',real:1},
+ {name:'SMK Tun Tijah',x:110,y:285,state:'Polling centre. Possible PPS, not confirmed.'},
+ {name:'SK (P) Durian Daun',x:120,y:150,state:'Polling centre. Possible PPS, not confirmed.'},
+ {name:'SK Pendidikan Khas Melaka',x:300,y:120,state:'Polling centre. Possible PPS, not confirmed.'},
+ {name:'SK Semabok',x:300,y:300,state:'Polling centre. Possible PPS, not confirmed.'},
+ {name:'SK Seri Duyong',x:540,y:120,state:'Polling centre. Possible PPS, not confirmed.'}];
+const TYPES={help:['Household needs help','#e2552f'],flood:['Flooding','#0b7fb0'],drain:['Blocked drain','#7a5cc4'],road:['Road damage','#8a6d3b'],other:['Other','#5b7083']};
+const SEED=[
+ {id:'C-101',type:'help',title:'Elderly couple, house floods ankle-deep each monsoon',x:560,y:330,status:'new',date:'2026-12-02',pri:1},
+ {id:'C-102',type:'help',title:'Single mother with 4 children, roof leaking',x:95,y:300,status:'progress',date:'2026-11-24'},
+ {id:'C-103',type:'help',title:'Bedridden OKU resident needs an evacuation plan',x:330,y:320,status:'new',date:'2026-12-08',ic:'850312045521',pri:1},
+ {id:'C-104',type:'help',title:'Wooden house floor damaged in March flood',x:590,y:425,status:'progress',date:'2026-10-15'},
+ {id:'C-105',type:'help',title:'Elderly resident living alone needs food aid',x:150,y:120,status:'resolved',date:'2026-09-30',ic:'781120043302'},
+ {id:'C-106',type:'help',title:'Family lost income, needs welfare referral',x:470,y:150,status:'new',date:'2026-12-09'},
+ {id:'C-107',type:'drain',title:'Drain behind houses blocked, water enters kitchens',x:250,y:255,status:'new',date:'2026-12-05'},
+ {id:'C-108',type:'road',title:'Large pothole on main road',x:350,y:229,status:'progress',date:'2026-12-01'},
+ {id:'C-109',type:'flood',title:'Road junction floods after 1 hour of heavy rain',x:120,y:265,status:'new',date:'2026-12-10'},
+ {id:'C-110',type:'flood',title:'Water rising near river bank houses',x:545,y:360,status:'new',date:'2026-12-10',ic:'900101041234'}];
+const REG={'850312045521':{name:'Resident A',d:'sbk'},'900101041234':{name:'Resident B',d:'pht'},'781120043302':{name:'Resident C',d:'ddn'}};
+const KEY='duyong.v1';
+let items;try{items=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!Array.isArray(items))items=SEED.map(o=>({...o}));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}};
+const inPoly=(x,y,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,yi]=p[i],[xj,yj]=p[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+const distOf=(x,y)=>D.find(d=>inPoly(x,y,d.poly));
+const pts=p=>p.map(q=>q.join(',')).join(' ');
+let user=null,sel=null,picking=false,pin=null,photo=null;
+const L2={flood:true,pps:true,help:true,other:true};
+const LN={flood:'Flood zones',pps:'Relief centres',help:'Help needed',other:'Other reports'};
+const visible=()=>items.filter(o=>!user||user.role!=='citizen'||o.ic===user.ic);
+const ll=(x,y)=>[2.225-y*0.85/10000,102.245+x/10000];
+const xy=p=>[(p.lng-102.245)*10000,(2.225-p.lat)*10000/0.85];
+const lp=p=>p.map(q=>ll(q[0],q[1]));
+const map=L.map('map',{zoomControl:false}).setView(ll(330,250),15);
+const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri'});
+L.control.layers({'Street map':street,'Satellite':sat},null,{position:'topright'}).addTo(map);
+L.control.zoom({position:'topright'}).addTo(map);
+L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+const fg=L.layerGroup().addTo(map);
+const icon=(html,cls,sz)=>L.divIcon({html,className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+function draw(){
+ fg.clearLayers();
+ const hd=user&&user.role==='citizen'?D.find(d=>d.id===user.d):null;
+ if(L2.flood)FZ.forEach(z=>L.polygon(lp(z.poly),{color:RC[z.risk],weight:2,dashArray:'6 4',fillOpacity:.3}).on('click',e=>{L.DomEvent.stop(e);if(!picking)showZone(z);else pickAt(e.latlng)}).addTo(fg));
+ D.forEach(d=>{L.polygon(lp(d.poly),{color:'#566a76',weight:1.5,dashArray:'3 5',fill:false,interactive:false}).addTo(fg);
+  L.marker(ll(...d.c),{icon:L.divIcon({html:`<span class="dl">${esc(d.name)}</span>`,className:'',iconSize:[0,0]}),interactive:false}).addTo(fg)});
+ L.polygon(lp(OUT),{color:'#10232e',weight:3,fill:false,interactive:false}).addTo(fg);
+ if(hd){L.polygon([[[-89,-179],[-89,179],[89,179],[89,-179]],lp(hd.poly)],{stroke:false,fillColor:'#fff',fillOpacity:.6,interactive:false}).addTo(fg);
+  L.polygon(lp(hd.poly),{color:'#e2552f',weight:3,fill:false,interactive:false}).addTo(fg)}
+ if(L2.pps)PPS.forEach(p=>L.marker(ll(p.x,p.y),{icon:icon(`<div class="pi" style="width:22px;height:22px;background:${p.real?'#0b5a7a':'#fff'};color:${p.real?'#fff':'#0b5a7a'}">P</div>`,'',22),title:p.name}).on('click',()=>showPPS(p)).addTo(fg));
+ visible().filter(o=>o.type==='help'?L2.help:L2.other).forEach(o=>{const c=TYPES[o.type][1],h=o.type==='help';
+  L.marker(ll(o.x,o.y),{opacity:o.status==='resolved'?.5:1,title:o.title,icon:icon(`<div class="mk${h?'':' sq'}" style="width:${h?20:15}px;height:${h?20:15}px;background:${c}"></div>${o.pri?'<div style="position:absolute;top:-16px;left:4px;color:#e2552f;font-size:14px">★</div>':''}`,'',h?20:15)}).on('click',()=>{if(!picking)show(caseHTML(o))}).addTo(fg)});
+ if(pin)L.marker(ll(...pin),{icon:L.divIcon({html:'<div style="width:22px;height:22px;background:#e2552f;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.4)"></div>',className:'',iconSize:[22,22],iconAnchor:[11,24]}),interactive:false}).addTo(fg);
+}
+const showZone=z=>show(`<b>${esc(z.name)}</b><p class="mut" style="margin:4px 0">${z.risk} flood risk</p><p style="margin:0">${esc(z.note)}</p>`);
+const showPPS=p=>show(`<b>${esc(p.name)}</b><p style="margin:4px 0 0">${esc(p.state)}</p><p class="mut">Location approximate.</p>`);
+function layers(){$('#layers').innerHTML=Object.keys(L2).map(k=>`<button data-l="${k}" aria-pressed="${L2[k]}">${LN[k]}</button>`).join('')}
+const fmt=d=>new Date(d+'T00:00:00').toLocaleDateString('en-MY',{day:'numeric',month:'short',year:'numeric'});
+const stl={new:'New',progress:'In progress',resolved:'Resolved'};
+function caseHTML(o){const d=distOf(o.x,o.y);const can=user.role==='staff',adun=user.role==='adun';
+ return `<b>${esc(o.title)}</b><div class="row" style="margin:6px 0"><span class="st st-${esc(o.status)}">${stl[o.status]||''}</span><span class="mut">${esc(o.id)} · ${esc(TYPES[o.type]?.[0])} · ${d?esc(d.name):'Outside Duyong'} · ${fmt(o.date)}</span></div>${o.desc?`<p style="margin:6px 0">${esc(o.desc)}</p>`:''}${o.photo?`<img class="prev" src="${esc(o.photo)}" alt="Photo with report">`:''}
+ ${can?`<label for="ss">Update status</label><select id="ss" data-id="${esc(o.id)}">${Object.keys(stl).map(s=>`<option value="${s}" ${s===o.status?'selected':''}>${stl[s]}</option>`).join('')}</select>`:''}
+ ${adun?`<button class="btn alt" style="margin-top:8px" id="pri" data-id="${esc(o.id)}">${o.pri?'Remove ADUN priority':'Flag as ADUN priority'}</button>`:''}`}
+function show(html){const el=$('#detail');el.innerHTML=`<button class="x" aria-label="Close">×</button>`+html;el.classList.add('on')}
+function overview(){
+ const v=visible(),hd=user.role==='citizen'?D.find(d=>d.id===user.d):null;
+ const openHelp=v.filter(o=>o.type==='help'&&o.status!=='resolved').length;
+ const newC=v.filter(o=>o.status==='new').length;
+ let h=hd?`<h2>Your area: ${esc(hd.name)}</h2><p class="mut">Polling district ${esc(hd.code)}. Voting centre ${esc(hd.school)}.</p>
+  <div class="lock">Signed in with IC ending ${esc(user.ic.slice(-4))}. You see your own polling district and your own reports only.</div>`
+ :`<h2>${openHelp} households still need help in Duyong</h2><p class="mut">N.21 Duyong, inside P.138 Kota Melaka.</p><div class="lock">Access limited to N.21 Duyong. Other seats are locked for this account.</div>`;
+ h+=`<div class="kpis">${hd?`<div class="kpi"><b>${v.length}</b>your reports</div><div class="kpi"><b>${v.filter(o=>o.status!=='resolved').length}</b>still open</div>`
+ :`<div class="kpi hot"><b>${openHelp}</b>open help cases</div><div class="kpi"><b>${newC}</b>new, not yet seen</div><div class="kpi"><b>37.8k</b>residents (DOSM 2024)</div><div class="kpi"><b>18,237</b>voters (2021)</div>`}</div>
+ <h3>Sungai Duyong river level</h3><div class="gauge"><div class="row" style="justify-content:space-between"><b style="font-size:22px">1.8 m</b><span class="st" style="background:var(--sea)">Normal</span></div>
+ <div class="bar"><i style="left:${1.8/3.5*100}%"></i></div><div class="row mut" style="justify-content:space-between"><span>Normal</span><span>Alert 2.3 m</span><span>Danger 2.9 m</span></div><p class="mut" style="margin:6px 0 0">Sample reading. A live version would pull JPS telemetry from publicinfobanjir.water.gov.my.</p></div>
+ <h3>Flood zones</h3><ul class="list">${FZ.filter(z=>!hd||z.poly.some(q=>inPoly(q[0],q[1],hd.poly))||inPoly(...centroid(z.poly),hd.poly)).map(z=>`<li><button class="item" data-fz="${z.id}"><span class="dot" style="background:${RC[z.risk]}"></span><span><b>${esc(z.name)}</b><br><span class="mut">${z.risk} risk</span></span></button></li>`).join('')||'<li class="mut" style="padding:10px 0">No mapped flood zone in your area.</li>'}</ul>
+ <h3>Relief centres (PPS)</h3><ul class="list">${PPS.map((p,i)=>`<li><button class="item" data-pp="${i}"><span class="dot" style="background:${p.real?'var(--sea)':'var(--line)'};border:2px solid var(--sea)"></span><span><b>${esc(p.name)}</b><br><span class="mut">${esc(p.state)}</span></span></button></li>`).join('')}</ul>
+ ${hd?'':`<details style="margin-top:18px"><summary><b>Data sources and what is sample</b></summary><ul class="mut">
+ <li>Population: <a href="https://open.dosm.gov.my/data-catalogue/population_dun">DOSM population by DUN</a>, 2024 estimate.</li>
+ <li>Polling districts and voters: <a href="https://en.wikipedia.org/wiki/Duyong_(state_constituency)">Duyong (state constituency)</a>, from the 2022 gazette.</li>
+ <li>SK Duyong as PPS, 6 Mar 2025: <a href="https://berita.rtm.gov.my/?p=142666">RTM</a>. Pengkalan Rama Tengah flash floods: <a href="https://bernama.com/en/news.php?id=2343623">Bernama</a>. Duyong river works: <a href="https://www.sinarharian.com.my/ampArticle/220914">Sinar Harian</a>.</li>
+ <li>Base map: OpenStreetMap contributors; satellite: Esri.</li>
+ <li>Sample, to be replaced: boundary shape, flood zone extents, river level, all cases and all IC numbers.</li></ul></details>`}`;
+ $('#p-ov').innerHTML=h;
+}
+const centroid=p=>[p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length];
+function cases(){
+ const t=$('#ft').value,s=$('#fs').value;
+ const v=visible().filter(o=>(!t||o.type===t)&&(!s||o.status===s)).sort((a,b)=>(b.pri||0)-(a.pri||0)||b.date.localeCompare(a.date));
+ $('#csh').textContent=user.role==='citizen'?'My reports':'Case tracker';
+ $('#clist').innerHTML=v.map(o=>`<li><button class="item" data-ci="${esc(o.id)}"><span class="dot" style="background:${TYPES[o.type]?.[1]}"></span><span style="flex:1"><b>${o.pri?'★ ':''}${esc(o.title)}</b><br><span class="mut">${esc(o.id)} · ${esc(distOf(o.x,o.y)?.name||'')} · ${fmt(o.date)}</span></span><span class="st st-${esc(o.status)}">${stl[o.status]||''}</span></button></li>`).join('')||'<li class="mut" style="padding:12px 0">No reports yet. Use the Report tab to send one.</li>';
+}
+function all(){draw();overview();cases()}
+function focus(x,y){map.setView(ll(x,y),16)}
+function login(u){user=u;$('#login').style.display='none';
+ $('#who').textContent=u.role==='adun'?'Signed in as ADUN, N.21 Duyong':u.role==='staff'?'Signed in as ADUN office staff':`Resident, ${D.find(d=>d.id===u.d).name}`;
+ $('#ft').innerHTML='<option value="">All types</option>'+Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+ $('#rt').innerHTML=Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+ const hd=u.d&&D.find(d=>d.id===u.d);setTimeout(()=>{map.invalidateSize();map.fitBounds(L.polygon(lp(hd?hd.poly:OUT)).getBounds(),{padding:[20,20]})},60);
+ $('#detail').classList.remove('on');tab('ov');all()}
+function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t))}
+document.querySelectorAll('.role[data-role]').forEach(b=>b.addEventListener('click',()=>login({role:b.dataset.role})));
+$('#icf').addEventListener('submit',e=>{e.preventDefault();const ic=$('#ic').value.replace(/\D/g,'');
+ if(ic.length!==12){$('#icerr').textContent='An IC number has 12 digits.';return}
+ const r=REG[ic];if(!r){$('#icerr').textContent='This IC is not on the demo register for Duyong. Try one of the demo numbers below.';return}
+ $('#icerr').textContent='';login({role:'citizen',ic,d:r.d})});
+$('#out').addEventListener('click',()=>{user=null;pin=null;$('#ic').value='';$('#login').style.display='flex'});
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tab(b.dataset.t)});
+$('#layers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;L2[b.dataset.l]=!L2[b.dataset.l];layers();draw()});
+$('#ft').addEventListener('change',cases);$('#fs').addEventListener('change',cases);
+const openCase=id=>{const o=items.find(i=>i.id===id);if(!o)return;show(caseHTML(o));focus(o.x,o.y)};
+$('#clist').addEventListener('click',e=>{const b=e.target.closest('[data-ci]');if(b)openCase(b.dataset.ci)});
+$('#p-ov').addEventListener('click',e=>{const f=e.target.closest('[data-fz]'),p=e.target.closest('[data-pp]');
+ if(f){const z=FZ.find(z=>z.id===f.dataset.fz);showZone(z);map.fitBounds(L.polygon(lp(z.poly)).getBounds())}
+ if(p){const q=PPS[p.dataset.pp];showPPS(q);focus(q.x,q.y)}});
+$('#detail').addEventListener('click',e=>{if(e.target.closest('.x'))$('#detail').classList.remove('on');
+ const p=e.target.closest('#pri');if(p){const o=items.find(i=>i.id===p.dataset.id);o.pri=o.pri?0:1;save();all();show(caseHTML(o))}});
+$('#detail').addEventListener('change',e=>{if(e.target.id==='ss'){const o=items.find(i=>i.id===e.target.dataset.id);o.status=e.target.value;save();all();show(caseHTML(o))}});
+function pickAt(latlng){const [x,y]=xy(latlng),d=distOf(x,y);
+ if(!d)$('#rerr').textContent='That spot is outside Duyong. Pick a point inside the boundary.';
+ else if(user.role==='citizen'&&d.id!==user.d)$('#rerr').textContent='Please pick a point inside your own area.';
+ else{pin=[x,y];$('#loc').textContent=`${d.name} (pin placed)`;$('#rerr').textContent=''}
+ picking=false;$('#mapw').classList.remove('picking');draw();tab('rp')}
+map.on('click',e=>{if(picking)pickAt(e.latlng);else $('#detail').classList.remove('on')});
+$('#pick').addEventListener('click',()=>{picking=true;$('#mapw').classList.add('picking');$('#detail').classList.remove('on');$('#mapw').scrollIntoView({behavior:'smooth',block:'start'})});
+$('#rph').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const img=new Image(),rd=new FileReader();
+ rd.onload=()=>{img.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,640/Math.max(img.width,img.height));c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.7);$('#prev').src=photo;$('#prev').hidden=false};img.src=rd.result};rd.readAsDataURL(f)});
+$('#rf').addEventListener('submit',e=>{e.preventDefault();if(!pin){$('#rerr').textContent='Pick the location on the map first.';return}
+ const n=Math.max(110,...items.map(i=>+i.id.split('-')[1]||0))+1;const t=new Date(),ds=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+ const o={id:'C-'+n,type:$('#rt').value,title:$('#rti').value.trim(),desc:$('#rd').value.trim(),x:pin[0],y:pin[1],status:'new',date:ds,photo};
+ if(user.role==='citizen')o.ic=user.ic;items.push(o);save();
+ e.target.reset();pin=null;photo=null;$('#prev').hidden=true;$('#loc').textContent='Not set';all();tab('cs');openCase(o.id)});
+layers();draw();
+}
+</script>
+</body>
+</html>
