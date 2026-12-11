@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ADUN area map</title>
-<meta name="claude:search" content="A phone-first constituency map prototype for a state seat, with flood-risk zones, relief centres and households reported as needing help. Users sign in as the elected representative, staff or a citizen with an IC number, tap features for details, track case status and file new reports by tapping the map. Resembles a civic issue tracker or disaster-planning GIS dashboard.">
+<meta name="claude:search" content="A phone-first constituency map prototype for state seats, with a rain-based flood early warning, flood-risk zones, relief centres and households reported as needing help. Users sign in as the elected representative, staff or a citizen with an IC number, tap features for details, track case status and file new reports by tapping the map. Resembles a civic issue tracker or disaster-planning GIS dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
@@ -83,6 +83,12 @@ label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
 .role b{display:block;font-size:18px}
 .role input{margin-top:8px;color:#10232e;background:#fff}
 .err{color:#ffd0c2;font-size:14px;min-height:20px;margin-top:6px}
+.wx{border-radius:12px;padding:12px 14px;margin-top:12px;color:#fff}
+.wx h3{margin:0 0 2px;font-size:17px;color:inherit}.wx p{margin:2px 0;font-size:14px}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
+.day{background:var(--card);border-radius:10px;padding:8px;font-size:12px;line-height:1.35;border-top:5px solid}
+.day b{display:block;font-size:13px}.day .mm{font-size:17px;font-weight:800;white-space:nowrap}
+.sim{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:8px}.sim input{width:22px;height:22px;min-height:0}
 .lock{font-size:13px;margin-top:6px;padding:8px 10px;background:var(--card);border-radius:8px}
 img.prev{max-width:100%;border-radius:8px;margin-top:8px}
 @media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.6s ease-out infinite}@keyframes p{0%{r:6;opacity:.7}100%{r:22;opacity:0}}}
@@ -191,10 +197,56 @@ L.control.zoom({position:'topright'}).addTo(map);
 L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
 const fg=L.layerGroup().addTo(map);
 const icon=(html,cls,sz)=>L.divIcon({html,className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+const LV=[{n:'Normal',c:'#4f6b7a',t:'No flood threat expected from rain.'},{n:'Watch',c:'#b38600',t:'Rain could cause flash floods in low areas. Check drains and vulnerable households.'},{n:'Alert',c:'#d4670b',t:'Flooding likely in high-risk zones. Contact at-risk households and prepare relief centres.'},{n:'Danger',c:'#c62828',t:'Serious flooding expected. Be ready to evacuate and open relief centres.'}];
+const BM={'Tiada hujan':'No rain','Hujan di beberapa tempat':'Rain in some places','Hujan di kebanyakan tempat':'Rain in most places','Hujan di satu dua tempat':'Rain in one or two places','Ribut petir di beberapa tempat':'Thunderstorms in some places','Ribut petir di kebanyakan tempat':'Thunderstorms in most places','Ribut petir di satu dua tempat':'Thunderstorms in one or two places','Berangin':'Windy','Mendung':'Cloudy','Cerah':'Fair'};
+const WHEN={'Pagi':'morning','Petang':'afternoon','Malam':'night','Petang dan Malam':'afternoon and night','Sepanjang Hari':'all day','Pagi dan Petang':'morning and afternoon','Pagi dan Malam':'morning and night','Tiada hujan':''};
+const tr=t=>{if(!t)return'';const k=Object.keys(BM).find(k=>k.toLowerCase()===String(t).toLowerCase());return k?BM[k]:t};
+let WX={state:'idle',days:[],warn:[],sim:false,area:null,at:null};
+const dayLevel=d=>{const r=d.rain+(WX.sim&&d.i<2?75:0),h=d.maxh+(WX.sim&&d.i<2?25:0);let l=r>=60||h>=30?3:r>=30||h>=15?2:r>=15||h>=8?1:0;
+ if(l<3&&(/lebat/i.test(d.met||'')||/kebanyakan/i.test(d.met||'')&&/ribut/i.test(d.met||'')))l=Math.max(l,1);if(l<3&&d.warn)l++;return l};
+const next3=()=>WX.days.slice(0,3);
+const areaLevel=()=>Math.max(0,...next3().map(dayLevel));
+const zoneLevel=z=>{const a=areaLevel();if(!a)return 0;return Math.max(0,Math.min(3,a+({High:1,Medium:0,Low:-1})[z.risk]))};
+async function loadWx(){
+ const a=A,c=centroid(OUT);WX={...WX,state:'loading',area:a.id};
+ const ymd=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+ const [om,mf,mw]=await Promise.allSettled([
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c[1].toFixed(4)}&longitude=${c[0].toFixed(4)}&daily=precipitation_sum,precipitation_probability_max&hourly=precipitation&timezone=Asia%2FKuala_Lumpur&forecast_days=7`).then(r=>{if(!r.ok)throw 0;return r.json()}),
+  fetch('https://api.data.gov.my/weather/forecast/?contains=Ds078@location__location_id&sort=date&limit=10').then(r=>{if(!r.ok)throw 0;return r.json()}),
+  fetch('https://api.data.gov.my/weather/warning/?limit=15').then(r=>{if(!r.ok)throw 0;return r.json()})]);
+ if(WX.area!==a.id)return;
+ const today=ymd(new Date()),now=new Date();
+ const warn=mw.status==='fulfilled'&&Array.isArray(mw.value)?mw.value.filter(w=>/melaka|malacca/i.test((w.text_en||'')+(w.text_bm||''))&&new Date(w.valid_to)>now&&!/laut|seas/i.test(w.warning_issue?.title_en||'')):[];
+ const met=mf.status==='fulfilled'&&Array.isArray(mf.value)?mf.value:[];
+ let days=[];
+ if(om.status==='fulfilled'&&om.value.daily){const D7=om.value.daily,H=om.value.hourly;
+  days=D7.time.map((t,i)=>{const hrs=H.time.map((x,j)=>x.startsWith(t)?H.precipitation[j]||0:null).filter(v=>v!==null);
+   const m=met.find(x=>x.date===t);
+   return {i,date:t,rain:+(D7.precipitation_sum[i]||0),prob:D7.precipitation_probability_max[i],maxh:Math.max(0,...hrs),met:m?.summary_forecast,when:m?.summary_when,lo:m?.min_temp,hi:m?.max_temp,
+    warn:warn.some(w=>/hujan lebat|heavy rain|continuous rain|hujan berterusan/i.test((w.warning_issue?.title_en||'')+(w.heading_en||''))&&w.valid_from.slice(0,10)<=t&&w.valid_to.slice(0,10)>=t)}}).filter(d=>d.date>=today);
+  days.forEach((d,i)=>d.i=i)}
+ WX={...WX,state:days.length?'ok':'error',days,warn,at:new Date()};all();
+}
+setInterval(()=>{if(user)loadWx()},30*60*1000);
+function wxHTML(hd){
+ if(WX.state==='loading'||WX.state==='idle')return `<div class="wx" style="background:var(--card);color:var(--ink)"><h3>Flood early warning</h3><p class="mut">Loading forecast from MET Malaysia and Open-Meteo...</p></div>`;
+ if(WX.state==='error')return `<div class="wx" style="background:var(--card);color:var(--ink)"><h3>Flood early warning</h3><p>Could not reach the forecast services. Check your connection and reload.</p></div>`;
+ const al=areaLevel(),L0=LV[al];
+ const zs=FZ.filter(z=>(!hd||z.poly.some(q=>inPoly(q[0],q[1],hd.poly))||inPoly(...centroid(z.poly),hd.poly))).map(z=>({z,l:zoneLevel(z)})).filter(o=>o.l>0).sort((a,b)=>b.l-a.l);
+ const risk=hd?[]:visible().filter(o=>o.type==='help'&&o.status!=='resolved'&&FZ.some(z=>zoneLevel(z)>=2&&inPoly(o.x,o.y,z.poly)));
+ const pps=PPS.find(p=>p.real)||PPS[0];
+ return `<div class="wx" style="background:${L0.c}"><h3>${al?`${L0.n}: flooding possible in the next 3 days`:'No flood threat in the next 3 days'}</h3><p>${L0.t}</p>
+ ${zs.length?`<p><b>${zs.length} flood zone${zs.length>1?'s':''} to watch${hd?' near you':''}:</b> ${zs.map(o=>`${esc(o.z.name)} (${LV[o.l].n})`).join(', ')}.</p>`:''}
+ ${risk.length?`<p><b>${risk.length} household${risk.length>1?'s':''} needing help sit in alert zones.</b> Contact them first. Nearest relief centre: ${esc(pps.name)}.</p>`:''}</div>
+ ${WX.warn.length?`<div class="lock" style="border-left:4px solid #c62828"><b>MET Malaysia warning:</b> ${WX.warn.map(w=>esc(w.warning_issue?.title_en||w.heading_en)).join('; ')}</div>`:''}
+ <div class="days">${WX.days.map(d=>{const l=dayLevel(d);const dt=new Date(d.date+'T00:00:00');return `<div class="day" style="border-color:${LV[l].c}"><b>${d.i===0?'Today':dt.toLocaleDateString('en-MY',{weekday:'short',day:'numeric'})}</b><span class="mm">${(d.rain+(WX.sim&&d.i<2?75:0)).toFixed(0)} mm</span><br>${esc(tr(d.met))||'No MET forecast'}${d.when&&WHEN[d.when]?`, ${WHEN[d.when]}`:''}<br><span style="color:${LV[l].c};font-weight:700">${LV[l].n}</span></div>`}).join('')}</div>
+ <p class="mut" style="margin:6px 0 0">Rain totals: Open-Meteo forecast for this area. Text forecast and warnings: MET Malaysia via data.gov.my (Melaka Tengah). Updated ${WX.at.toLocaleTimeString('en-MY',{hour:'numeric',minute:'2-digit'})}. Warning levels use starter thresholds (15, 30 and 60 mm a day) to be tuned with JPS.</p>
+ ${hd?'':`<label class="sim"><input type="checkbox" id="sim" ${WX.sim?'checked':''}> Simulate heavy rain today and tomorrow (demo only)</label>`}`;
+}
 function draw(){
  fg.clearLayers();
  const hd=user&&user.role==='citizen'?D.find(d=>d.id===user.d):null;
- if(L2.flood)FZ.forEach(z=>L.polygon(lp(z.poly),{color:RC[z.risk],weight:2,dashArray:'6 4',fillOpacity:.3}).on('click',e=>{L.DomEvent.stop(e);if(!picking)showZone(z);else pickAt(e.latlng)}).addTo(fg));
+ if(L2.flood)FZ.forEach(z=>{const wl=WX.state==='ok'?zoneLevel(z):0;return L.polygon(lp(z.poly),wl?{color:LV[wl].c,weight:4,fillColor:LV[wl].c,fillOpacity:.45}:{color:RC[z.risk],weight:2,dashArray:'6 4',fillOpacity:.3}).on('click',e=>{L.DomEvent.stop(e);if(!picking)showZone(z);else pickAt(e.latlng)}).addTo(fg)});
  D.forEach(d=>{L.polygon(lp(d.poly),{color:'#566a76',weight:1.5,dashArray:'3 5',fill:false,interactive:false}).addTo(fg);
   L.marker(ll(...d.c),{icon:L.divIcon({html:`<span class="dl">${esc(d.name)}</span>`,className:'',iconSize:[0,0]}),interactive:false}).addTo(fg)});
  Object.values(AREAS).filter(o=>o!==A).forEach(o=>{L.polygon(lp(o.OUT),{color:'#566a76',weight:1.5,fillColor:'#566a76',fillOpacity:.18,interactive:false}).addTo(fg);L.marker(ll(...centroid(o.OUT)),{icon:L.divIcon({html:`<span class="dl">${esc(o.code+' '+o.name)}<br>Locked</span>`,className:'',iconSize:[0,0]}),interactive:false}).addTo(fg)});
@@ -206,7 +258,7 @@ function draw(){
   L.marker(ll(o.x,o.y),{opacity:o.status==='resolved'?.5:1,title:o.title,icon:icon(`<div class="mk${h?'':' sq'}" style="width:${h?20:15}px;height:${h?20:15}px;background:${c}"></div>${o.pri?'<div style="position:absolute;top:-16px;left:4px;color:#e2552f;font-size:14px">★</div>':''}`,'',h?20:15)}).on('click',()=>{if(!picking)show(caseHTML(o))}).addTo(fg)});
  if(pin)L.marker(ll(...pin),{icon:L.divIcon({html:'<div style="width:22px;height:22px;background:#e2552f;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.4)"></div>',className:'',iconSize:[22,22],iconAnchor:[11,24]}),interactive:false}).addTo(fg);
 }
-const showZone=z=>show(`<b>${esc(z.name)}</b><p class="mut" style="margin:4px 0">${z.risk} flood risk</p><p style="margin:0">${esc(z.note)}</p>`);
+const showZone=z=>show(`<b>${esc(z.name)}</b><p class="mut" style="margin:4px 0">${z.risk} flood risk${WX.state==='ok'?` · Next 3 days: <b style="color:${LV[zoneLevel(z)].c}">${LV[zoneLevel(z)].n}</b>`:''}</p><p style="margin:0">${esc(z.note)}</p>`);
 const showPPS=p=>show(`<b>${esc(p.name)}</b><p style="margin:4px 0 0">${esc(p.state)}</p><p class="mut">Location approximate.</p>`);
 function layers(){$('#layers').innerHTML=Object.keys(L2).map(k=>`<button data-l="${k}" aria-pressed="${L2[k]}">${LN[k]}</button>`).join('')}
 const fmt=d=>new Date(d+'T00:00:00').toLocaleDateString('en-MY',{day:'numeric',month:'short',year:'numeric'});
@@ -221,8 +273,8 @@ function overview(){
  const openHelp=v.filter(o=>o.type==='help'&&o.status!=='resolved').length;
  const newC=v.filter(o=>o.status==='new').length;
  let h=hd?`<h2>Your area: ${esc(hd.name)}</h2><p class="mut">Polling district ${esc(hd.code)}. Voting centre ${esc(hd.school)}.</p>
-  <div class="lock">Signed in with IC ending ${esc(user.ic.slice(-4))}. You see your own polling district and your own reports only.</div>`
- :`<h2>${openHelp} households still need help in ${esc(A.name)}</h2><p class="mut">${A.code} ${esc(A.name)}, inside ${esc(A.par)}. ${A.km} km².</p><div class="lock">Access limited to ${A.code} ${esc(A.name)}. Other seats are locked for this account.</div>`;
+  <div class="lock">Signed in with IC ending ${esc(user.ic.slice(-4))}. You see your own polling district and your own reports only.</div>`+wxHTML(hd)
+ :`<h2>${openHelp} households still need help in ${esc(A.name)}</h2><p class="mut">${A.code} ${esc(A.name)}, inside ${esc(A.par)}. ${A.km} km².</p><div class="lock">Access limited to ${A.code} ${esc(A.name)}. Other seats are locked for this account.</div>`+wxHTML(null);
  h+=`<div class="kpis">${hd?`<div class="kpi"><b>${v.length}</b>your reports</div><div class="kpi"><b>${v.filter(o=>o.status!=='resolved').length}</b>still open</div>`
  :`<div class="kpi hot"><b>${openHelp}</b>open help cases</div><div class="kpi"><b>${newC}</b>new, not yet seen</div><div class="kpi"><b>${A.pop}</b>residents (DOSM 2024)</div><div class="kpi"><b>${A.voters}</b>voters (2021)</div>`}</div>
  <h3>${esc(A.river)}</h3><div class="gauge"><div class="row" style="justify-content:space-between"><b style="font-size:22px">1.8 m</b><span class="st" style="background:var(--sea)">Normal</span></div>
@@ -253,7 +305,7 @@ function login(u){user=u;$('#login').style.display='none';
  $('#ft').innerHTML='<option value="">All types</option>'+Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
  $('#rt').innerHTML=Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
  const hd=u.d&&D.find(d=>d.id===u.d);const fit=()=>{map.invalidateSize();map.fitBounds(L.polygon(lp(hd?hd.poly:OUT)).getBounds(),{padding:[20,20]})};setTimeout(fit,60);setTimeout(fit,400);
- $('#detail').classList.remove('on');tab('ov');all()}
+ $('#detail').classList.remove('on');tab('ov');WX={...WX,state:'loading',days:[],warn:[]};all();loadWx()}
 function tab(t){document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+t))}
 document.querySelectorAll('.role[data-role]').forEach(b=>b.addEventListener('click',()=>login({role:b.dataset.role,area:$('#area').value})));
 $('#icf').addEventListener('submit',e=>{e.preventDefault();const ic=$('#ic').value.replace(/\D/g,'');
@@ -266,6 +318,7 @@ $('#layers').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#ft').addEventListener('change',cases);$('#fs').addEventListener('change',cases);
 const openCase=id=>{const o=items.find(i=>i.id===id);if(!o)return;show(caseHTML(o));focus(o.x,o.y)};
 $('#clist').addEventListener('click',e=>{const b=e.target.closest('[data-ci]');if(b)openCase(b.dataset.ci)});
+$('#p-ov').addEventListener('change',e=>{if(e.target.id==='sim'){WX.sim=e.target.checked;all()}});
 $('#p-ov').addEventListener('click',e=>{const f=e.target.closest('[data-fz]'),p=e.target.closest('[data-pp]');
  if(f){const z=FZ.find(z=>z.id===f.dataset.fz);showZone(z);map.fitBounds(L.polygon(lp(z.poly)).getBounds())}
  if(p){const q=PPS[p.dataset.pp];showPPS(q);focus(q.x,q.y)}});
