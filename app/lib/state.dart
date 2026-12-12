@@ -33,7 +33,7 @@ class AppState extends ChangeNotifier {
     'help': 'Help needed',
     'other': 'Other reports',
   };
-  bool satellite = false;
+  bool satellite = true;
 
   AppState(this.data, this._prefs) {
     List<Report>? saved;

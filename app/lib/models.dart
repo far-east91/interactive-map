@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:latlong2/latlong.dart';
 
 /// A point stored as [lng, lat], the same order the web app and SPR data use.
 typedef XY = List<double>;
@@ -10,8 +9,6 @@ List<XY> _poly(dynamic v) => (v as List)
     .map((q) => [(q[0] as num).toDouble(), (q[1] as num).toDouble()])
     .toList();
 
-LatLng ll(XY p) => LatLng(p[1], p[0]);
-List<LatLng> lp(List<XY> poly) => poly.map(ll).toList();
 
 bool inPoly(double x, double y, List<XY> p) {
   var c = false;

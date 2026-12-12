@@ -8,6 +8,12 @@ relief centres and case pins, rain-based flood early warning (Open-Meteo + MET M
 case tracker, and reporting a problem with a map pin, current location and a photo.
 Reports are saved on the phone (demo data, no server).
 
+The map uses MapLibre and opens in **3D satellite view**: tilt with two fingers, rotate, and use
+the **2D/3D** button to flatten it. The map button switches satellite and street map. Sources:
+Esri World Imagery (satellite), OpenStreetMap (street tiles), OpenFreeMap / OpenMapTiles
+(3D building shapes and road names, from OpenStreetMap; many houses are not mapped yet, so
+they stay flat on the photo).
+
 ## Run on your iPhone (Mac)
 
 1. Install Flutter and Xcode (`flutter doctor` should show no iOS errors).

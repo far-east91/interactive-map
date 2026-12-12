@@ -1,15 +1,13 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'map_view.dart';
 import 'models.dart';
 import 'panels.dart';
 import 'state.dart';
 import 'theme.dart';
-import 'weather.dart';
 
 class HomeScreen extends StatefulWidget {
   final AppState state;
@@ -21,13 +19,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   static const _sheetMin = .1, _sheetMid = .45, _sheetMax = 1.0;
-  final map = MapController();
+  final mapKey = GlobalKey<AdunMapViewState>();
+  bool threeD = true;
   final sheet = DraggableScrollableController();
   final sheetExtent = ValueNotifier<double>(_sheetMid);
   int tab = 0;
   bool picking = false;
+  DateTime _pickStarted = DateTime(2000);
   XY? pin;
-  LatLng? me;
+  XY? me;
 
   // Cases filters
   String? fType, fStatus;
@@ -48,12 +48,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     if (kIsWeb) tab = int.tryParse(Uri.base.queryParameters['tab'] ?? '')?.clamp(0, 2) ?? 0;
-    // Re-fit once the real map size and sheet height are known.
-    for (final ms in [60, 400]) {
-      Future.delayed(Duration(milliseconds: ms), () {
-        if (mounted) _fitPoly(s.home?.poly ?? area.outline);
-      });
-    }
   }
 
   @override
@@ -75,36 +69,21 @@ class _HomeScreenState extends State<HomeScreen> {
   double _coveredBottom(BuildContext c) =>
       _wide(c) ? 0 : sheetExtent.value * (MediaQuery.sizeOf(c).height - kToolbarHeight - MediaQuery.paddingOf(c).top);
 
-  void _focus(double x, double y, [double zoom = 16]) {
-    // Shift the target up so it sits in the middle of the part of the map the sheet leaves visible.
-    map.move(LatLng(y, x), zoom, offset: Offset(0, -_coveredBottom(context) / 2));
-  }
+  // The map keeps its content inset by the sheet height, so these centre in the visible part.
+  void _focus(double x, double y, [double zoom = 16.5]) => mapKey.currentState?.focus(x, y, zoom);
 
-  void _fitPoly(List<XY> poly) {
-    map.fitCamera(CameraFit.bounds(
-      bounds: LatLngBounds.fromPoints(lp(poly)),
-      padding: EdgeInsets.fromLTRB(16, 110, 60, _coveredBottom(context) + 28),
-    ));
-  }
+  void _fitPoly(List<XY> poly) => mapKey.currentState?.fitPoly(poly);
+
+  Future<void> _syncInset() async => mapKey.currentState?.setBottomInset(_coveredBottom(context));
 
   void _openCase(Report o) {
     _focus(o.x, o.y);
     showCase(context, s, o);
   }
 
-  void _onMapTap(LatLng p) {
-    if (picking) return _pickAt(p.longitude, p.latitude);
-    if (s.layers['flood']!) {
-      for (final z in area.zones) {
-        if (inPoly(p.longitude, p.latitude, z.poly)) {
-          showZone(context, s, z);
-          return;
-        }
-      }
-    }
-  }
-
   void _pickAt(double x, double y) {
+    // On the web the tap on "Pick on map" also reaches the map below it; ignore that echo.
+    if (DateTime.now().difference(_pickStarted) < const Duration(milliseconds: 600)) return;
     final err = s.checkPoint(x, y);
     setState(() {
       if (err == null) {
@@ -121,11 +100,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _startPicking() {
     FocusScope.of(context).unfocus();
+    _pickStarted = DateTime.now();
     setState(() => picking = true);
     _sheetTo(_sheetMin);
   }
 
-  Future<LatLng?> _locate() async {
+  Future<XY?> _locate() async {
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         _toast('Location is turned off on this phone.');
@@ -139,9 +119,9 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       final p = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)));
-      final ll = LatLng(p.latitude, p.longitude);
-      setState(() => me = ll);
-      return ll;
+      final xy = <double>[p.longitude, p.latitude];
+      setState(() => me = xy);
+      return xy;
     } catch (_) {
       _toast('Could not get your location.');
       return null;
@@ -150,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _myLocation() async {
     final p = await _locate();
-    if (p != null && mounted) _focus(p.longitude, p.latitude, 16);
+    if (p != null && mounted) _focus(p[0], p[1], 16.5);
   }
 
   Future<void> _useMyLocationForReport() async {
@@ -159,17 +139,17 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     setState(() => locating = false);
     if (p == null) return;
-    final err = s.checkPoint(p.longitude, p.latitude);
+    final err = s.checkPoint(p[0], p[1]);
     setState(() {
       if (err == null) {
-        pin = [p.longitude, p.latitude];
+        pin = [p[0], p[1]];
         rErr = null;
       } else {
         rErr = 'Your current location is outside ${s.user!.role == Role.citizen ? 'your area' : area.name}. '
             'Use "Pick on map" instead.';
       }
     });
-    if (err == null) _focus(p.longitude, p.latitude, 16);
+    if (err == null) _focus(p[0], p[1], 16.5);
   }
 
   Future<void> _photo(ImageSource src) async {
@@ -218,228 +198,43 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ---------------------------------------------------------------- map
 
-  List<Widget> _mapLayers() {
-    final home = s.home, wx = s.weather, data = s.data;
-    final grey = const Color(0xFF566A76);
-    return [
-      if (s.satellite)
-        TileLayer(
-          urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-          userAgentPackageName: 'my.adunmap.adun_map',
-          maxZoom: 19,
-        )
-      else
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'my.adunmap.adun_map',
-          maxZoom: 19,
-        ),
-      PolygonLayer(polygons: [
-        if (s.layers['flood']!)
-          for (final z in area.zones)
-            if (wx.state == WxState.ok && wx.zoneLevel(z) > 0)
-              Polygon(
-                points: lp(z.poly),
-                color: Color(data.levels[wx.zoneLevel(z)].color).withValues(alpha: .45),
-                borderColor: Color(data.levels[wx.zoneLevel(z)].color),
-                borderStrokeWidth: 4,
-              )
-            else
-              Polygon(
-                points: lp(z.poly),
-                color: Color(data.riskColors[z.risk]!).withValues(alpha: .3),
-                borderColor: Color(data.riskColors[z.risk]!),
-                borderStrokeWidth: 2,
-                pattern: StrokePattern.dashed(segments: [6, 4]),
-              ),
-        for (final d in area.districts)
-          Polygon(
-            points: lp(d.poly),
-            borderColor: grey,
-            borderStrokeWidth: 1.5,
-            pattern: StrokePattern.dashed(segments: [3, 5]),
-          ),
-        for (final o in data.areas.values)
-          if (o.id != area.id)
-            Polygon(points: lp(o.outline), color: grey.withValues(alpha: .18), borderColor: grey, borderStrokeWidth: 1.5),
-        Polygon(points: lp(area.outline), borderColor: C.ink, borderStrokeWidth: 3),
-        if (home != null) ...[
-          Polygon(
-            points: _veil(home.poly),
-            holePointsList: [lp(home.poly)],
-            color: Colors.white.withValues(alpha: .6),
-          ),
-          Polygon(points: lp(home.poly), borderColor: C.acc, borderStrokeWidth: 3),
-        ],
-      ]),
-      MarkerLayer(markers: [
-        for (final d in area.districts)
-          Marker(point: ll(d.c), width: 170, height: 22, child: IgnorePointer(child: _label(d.name))),
-        for (final o in data.areas.values)
-          if (o.id != area.id)
-            Marker(
-              point: ll(centroid(o.outline)),
-              width: 170,
-              height: 40,
-              child: IgnorePointer(child: _label('${o.code} ${o.name}\nLocked')),
-            ),
-      ]),
-      MarkerLayer(markers: [
-        if (s.layers['pps']!)
-          for (final p in area.pps)
-            Marker(
-              point: LatLng(p.y, p.x),
-              width: 44,
-              height: 44,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => picking ? _pickAt(p.x, p.y) : showPps(context, p),
-                child: Center(child: ppsBadge(p.real, 24)),
-              ),
-            ),
-        for (final o in s.visible)
-          if (o.type == 'help' ? s.layers['help']! : s.layers['other']!)
-            Marker(
-              point: LatLng(o.y, o.x),
-              width: 44,
-              height: 44,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => picking ? _pickAt(o.x, o.y) : _openCase(o),
-                child: Opacity(opacity: o.status == 'resolved' ? .5 : 1, child: _caseMarker(o)),
-              ),
-            ),
-        if (me != null)
-          Marker(
-            point: me!,
-            width: 22,
-            height: 22,
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A73E8),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 3),
-                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6)],
-              ),
-            ),
-          ),
-        if (pin != null)
-          Marker(
-            point: ll(pin!),
-            width: 40,
-            height: 40,
-            alignment: Alignment.topCenter,
-            child: const IgnorePointer(
-              child: Icon(Icons.location_on, color: C.acc, size: 40, shadows: [Shadow(blurRadius: 6, color: Colors.black38)]),
-            ),
-          ),
-      ]),
-      // Attribution and scale, kept just above the bottom sheet.
-      ValueListenableBuilder(
-        valueListenable: sheetExtent,
-        builder: (ctx, _, _) => Padding(
-          padding: EdgeInsets.only(bottom: _coveredBottom(ctx) + 4, left: 6, right: 6),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .85), borderRadius: BorderRadius.circular(4)),
-                  child: Text(s.satellite ? 'Imagery © Esri' : '© OpenStreetMap contributors',
-                      style: const TextStyle(fontSize: 11, color: C.ink)),
-                ),
-              ),
-              const Spacer(),
-              const SizedBox(
-                width: 110,
-                height: 30,
-                child: Scalebar(
-                  alignment: Alignment.bottomRight,
-                  padding: EdgeInsets.zero,
-                  textStyle: TextStyle(color: C.ink, fontSize: 11, fontWeight: FontWeight.w600),
-                  lineColor: C.ink,
-                  strokeWidth: 1.5,
-                  lineHeight: 4,
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    ];
-  }
-
-  /// A large rectangle around [poly] (wound opposite to it) used as the
-  /// "everything outside your district" veil.
-  List<LatLng> _veil(List<XY> poly) {
-    final c = centroid(poly);
-    const d = 1.5;
-    return [
-      LatLng(c[1] - d, c[0] - d),
-      LatLng(c[1] - d, c[0] + d),
-      LatLng(c[1] + d, c[0] + d),
-      LatLng(c[1] + d, c[0] - d),
-    ];
-  }
-
-  Widget _label(String t) => Center(
-        child: Text(
-          t,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: C.ink,
-            height: 1.2,
-            shadows: [Shadow(color: Colors.white, blurRadius: 3), Shadow(color: Colors.white, blurRadius: 3)],
-          ),
-        ),
-      );
-
-  Widget _caseMarker(Report o) {
-    final c = Color(s.data.types[o.type]?.color ?? 0xff5b7083);
-    final help = o.type == 'help';
-    final dotW = Container(
-      width: help ? 20 : 15,
-      height: help ? 20 : 15,
-      decoration: BoxDecoration(
-        color: c,
-        shape: help ? BoxShape.circle : BoxShape.rectangle,
-        borderRadius: help ? null : BorderRadius.circular(3),
-        border: Border.all(color: Colors.white, width: 2),
-        boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 4, offset: Offset(0, 1))],
-      ),
-    );
-    return Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-      help ? dotW : Transform.rotate(angle: .785, child: dotW),
-      if (o.pri)
-        const Positioned(
-          top: 0,
-          left: 24,
-          child: Text('★', style: TextStyle(color: C.acc, fontSize: 15, shadows: [Shadow(color: Colors.white, blurRadius: 2)])),
-        ),
-    ]);
-  }
-
   Widget _mapStack(BuildContext context) {
     final fitPoly = s.home?.poly ?? area.outline;
     return Stack(children: [
-      FlutterMap(
-        mapController: map,
-        options: MapOptions(
-          initialCameraFit: CameraFit.bounds(
-            bounds: LatLngBounds.fromPoints(lp(fitPoly)),
-            padding: EdgeInsets.fromLTRB(16, 110, 60, _coveredBottom(context) + 28),
+      AdunMapView(
+        key: mapKey,
+        state: s,
+        picking: picking,
+        pin: pin,
+        me: me,
+        threeD: threeD,
+        satellite: s.satellite,
+        onCase: _openCase,
+        onPps: (p) {
+          _focus(p.x, p.y);
+          showPps(context, p);
+        },
+        onZone: (z) => showZone(context, s, z),
+        onPick: _pickAt,
+        onReady: _syncInset,
+      ),
+      // Attribution, kept just above the bottom sheet.
+      ValueListenableBuilder(
+        valueListenable: sheetExtent,
+        builder: (ctx, _, _) => Positioned(
+          left: 6,
+          bottom: _coveredBottom(ctx) + 4,
+          child: IgnorePointer(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .8), borderRadius: BorderRadius.circular(4)),
+              child: Text(
+                '${s.satellite ? 'Imagery © Esri' : '© OpenStreetMap contributors'}${threeD ? ' · Buildings © OpenFreeMap, OpenMapTiles, OSM' : ''}',
+                style: const TextStyle(fontSize: 10, color: C.ink),
+              ),
+            ),
           ),
-          minZoom: 10,
-          maxZoom: 19,
-          backgroundColor: C.sea2,
-          interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.rotate),
-          onTap: (_, p) => _onMapTap(p),
         ),
-        children: _mapLayers(),
       ),
       // Layer toggles
       Positioned(
@@ -475,12 +270,16 @@ class _HomeScreenState extends State<HomeScreen> {
         top: 8,
         right: 8,
         child: Column(children: [
+          _ctlText(threeD ? '2D' : '3D', threeD ? 'Flat map' : '3D view', () => setState(() => threeD = !threeD)),
+          const SizedBox(height: 6),
           _ctl(s.satellite ? Icons.map_rounded : Icons.satellite_alt_rounded,
               s.satellite ? 'Street map' : 'Satellite', s.toggleSatellite),
           const SizedBox(height: 8),
-          _ctl(Icons.add_rounded, 'Zoom in', () => map.move(map.camera.center, map.camera.zoom + 1)),
+          _ctl(Icons.add_rounded, 'Zoom in', () => mapKey.currentState?.zoomBy(1)),
           const SizedBox(height: 6),
-          _ctl(Icons.remove_rounded, 'Zoom out', () => map.move(map.camera.center, map.camera.zoom - 1)),
+          _ctl(Icons.remove_rounded, 'Zoom out', () => mapKey.currentState?.zoomBy(-1)),
+          const SizedBox(height: 6),
+          _ctl(Icons.explore_rounded, 'Point north', () => mapKey.currentState?.resetNorth()),
           const SizedBox(height: 8),
           _ctl(Icons.my_location_rounded, 'My location', _myLocation),
           const SizedBox(height: 6),
@@ -516,6 +315,27 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
     ]);
   }
+
+  Widget _ctlText(String label, String tip, VoidCallback onTap) => Material(
+        color: C.sea,
+        elevation: 2,
+        shadowColor: Colors.black38,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Tooltip(
+            message: tip,
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Center(
+                child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+              ),
+            ),
+          ),
+        ),
+      );
 
   Widget _ctl(IconData i, String tip, VoidCallback onTap) => Material(
         color: Colors.white,
@@ -881,6 +701,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   NotificationListener<DraggableScrollableNotification>(
                     onNotification: (n) {
                       sheetExtent.value = n.extent;
+                      _syncInset();
                       return false;
                     },
                     child: DraggableScrollableSheet(
