@@ -1,4 +1,6 @@
-# ADUN area map — Flutter app
+# MyDUN — Flutter app
+
+*Peta banjir & aduan kawasan anda* (flood map and area reports for your DUN).
 
 Native iPhone (and web) version of the [web prototype](../index.html): flood planning and
 help-needed cases for an ADUN's office and residents in Melaka.

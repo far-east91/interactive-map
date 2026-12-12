@@ -1,11 +1,11 @@
 {
-    "name": "ADUN area map",
-    "short_name": "ADUN Map",
+    "name": "MyDUN",
+    "short_name": "MyDUN",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0B5A7A",
     "theme_color": "#0B5A7A",
-    "description": "A new Flutter project.",
+    "description": "MyDUN: peta banjir & aduan kawasan anda. Flood map and area reports for your DUN.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

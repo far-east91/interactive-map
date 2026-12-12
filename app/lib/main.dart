@@ -35,7 +35,7 @@ class AdunMapApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ADUN area map',
+      title: 'MyDUN',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: ListenableBuilder(

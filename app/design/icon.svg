@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E6A8F"/>
+      <stop offset="1" stop-color="#084763"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- soft map lines -->
+  <g stroke="#ffffff" stroke-opacity="0.13" stroke-width="18" fill="none" stroke-linecap="round">
+    <path d="M-40 760 C 200 690, 330 830, 560 760 S 900 690, 1080 770"/>
+    <path d="M-40 860 C 220 800, 360 930, 600 860 S 920 800, 1080 870"/>
+    <path d="M150 -40 L 260 1080"/>
+    <path d="M830 -40 L 760 1080"/>
+  </g>
+  <!-- map pin -->
+  <path d="M512 905 C 512 905 248 610 248 430 A 264 264 0 0 1 776 430 C 776 610 512 905 512 905 Z" fill="#ffffff"/>
+  <!-- water drop -->
+  <path d="M512 255 C 512 255 395 395 395 470 A 117 117 0 0 0 629 470 C 629 395 512 255 512 255 Z" fill="#E2552F"/>
+  <ellipse cx="468" cy="478" rx="22" ry="40" fill="#ffffff" fill-opacity="0.45" transform="rotate(-20 468 478)"/>
+</svg>

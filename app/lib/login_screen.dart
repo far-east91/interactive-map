@@ -46,16 +46,18 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(color: C.acc, borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.water_drop_rounded, color: Colors.white),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset('assets/icon.png', width: 56, height: 56),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                       Expanded(
-                        child: Text('ADUN area map',
-                            style: TextStyle(color: white, fontSize: 32, fontWeight: FontWeight.w800, height: 1.1)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('MyDUN',
+                              style: TextStyle(color: white, fontSize: 34, fontWeight: FontWeight.w800, height: 1.05)),
+                          Text('Peta banjir & aduan kawasan anda',
+                              style: TextStyle(color: white.withValues(alpha: .85), fontSize: 14, height: 1.3)),
+                        ]),
                       ),
                     ]),
                     const SizedBox(height: 12),

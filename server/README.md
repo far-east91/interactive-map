@@ -1,4 +1,4 @@
-# ADUN area map — server
+# MyDUN — server
 
 One small Python program (standard library only) that:
 
