@@ -138,7 +138,7 @@ class Level {
 
 class Report {
   String id, area, type, title, status, date;
-  String? desc, photo, ic;
+  String? desc, photo, ic, link;
   double x, y;
   bool pri;
   Report({
@@ -153,6 +153,7 @@ class Report {
     this.desc,
     this.photo,
     this.ic,
+    this.link,
     this.pri = false,
   });
   factory Report.fromJson(Map<String, dynamic> j) => Report(
@@ -167,6 +168,7 @@ class Report {
         desc: j['desc'],
         photo: j['photo'],
         ic: j['ic'],
+        link: j['link'],
         pri: j['pri'] == 1 || j['pri'] == true,
       );
   Map<String, dynamic> toJson() => {
@@ -181,6 +183,7 @@ class Report {
         if (desc != null && desc!.isNotEmpty) 'desc': desc,
         if (photo != null) 'photo': photo,
         if (ic != null) 'ic': ic,
+        if (link != null) 'link': link,
         'pri': pri ? 1 : 0,
       };
 }

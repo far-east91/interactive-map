@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'public_reports.dart';
 import 'weather.dart';
 
 enum Role { adun, staff, citizen }
@@ -26,13 +27,24 @@ class AppState extends ChangeNotifier {
   Weather weather = Weather();
   Timer? _wxTimer;
 
-  final layers = <String, bool>{'flood': true, 'pps': true, 'help': true, 'other': true};
+  final layers = <String, bool>{'flood': true, 'pps': true, 'help': true, 'other': true, 'public': true};
   static const layerNames = {
     'flood': 'Flood zones',
     'pps': 'Relief centres',
     'help': 'Help needed',
     'other': 'Other reports',
+    'public': 'Public reports',
   };
+
+  // Public reports (news and public posts) for ADUN and staff.
+  List<PublicItem> publicItems = [];
+  bool publicAll = false, publicLoading = false;
+  String? publicError, publicUpdated;
+
+  bool get isOffice => user != null && user!.role != Role.citizen;
+
+  /// Layer keys shown to the current user (residents don't see public reports).
+  Iterable<String> get layerKeys => layers.keys.where((k) => k != 'public' || isOffice);
   bool satellite = true;
 
   AppState(this.data, this._prefs) {
@@ -62,7 +74,67 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     refreshWeather();
     _wxTimer?.cancel();
-    _wxTimer = Timer.periodic(const Duration(minutes: 30), (_) => refreshWeather());
+    _wxTimer = Timer.periodic(const Duration(minutes: 30), (_) {
+      refreshWeather();
+      refreshPublic();
+    });
+    publicItems = [];
+    publicError = null;
+    refreshPublic();
+  }
+
+  Future<void> refreshPublic() async {
+    if (!isOffice) return;
+    final a = area.id, all = publicAll;
+    publicLoading = true;
+    notifyListeners();
+    try {
+      final r = await PublicApi.list(a, all: all);
+      if (user == null || area.id != a || publicAll != all) return;
+      publicItems = r.items;
+      publicUpdated = r.updated;
+      publicError = null;
+    } catch (e) {
+      publicError = 'Could not reach the public reports server.';
+    } finally {
+      publicLoading = false;
+      notifyListeners();
+    }
+  }
+
+  void setPublicAll(bool v) {
+    publicAll = v;
+    refreshPublic();
+  }
+
+  Future<String?> setPublicStatus(PublicItem it, String status, {String? caseId}) async {
+    final old = it.status;
+    it.status = status;
+    notifyListeners();
+    try {
+      await PublicApi.setStatus(it.id, status, caseId: caseId);
+      return null;
+    } catch (_) {
+      it.status = old;
+      notifyListeners();
+      return 'Could not save. Check your connection.';
+    }
+  }
+
+  /// Turns a public item into a case on the map. Returns the new case.
+  Report caseFromPublic(PublicItem it) {
+    final d = it.date;
+    final o = addReport(
+      type: caseTypeFor(it.category),
+      title: it.title.length > 80 ? '${it.title.substring(0, 77)}...' : it.title,
+      desc: 'From a public report: ${it.source}${d != null ? ', ${fmtDate(ymd(d))}' : ''}. '
+          'Pin is at ${it.place}; confirm the exact spot.',
+      x: it.x,
+      y: it.y,
+      link: it.url,
+    );
+    setPublicStatus(it, 'case', caseId: o.id);
+    return o;
   }
 
   void logout() {
@@ -114,6 +186,7 @@ class AppState extends ChangeNotifier {
     required double x,
     required double y,
     String? photo,
+    String? link,
   }) {
     var n = 300;
     for (final i in items) {
@@ -131,6 +204,7 @@ class AppState extends ChangeNotifier {
       status: 'new',
       date: ymd(DateTime.now()),
       photo: photo,
+      link: link,
       ic: user!.role == Role.citizen ? user!.ic : null,
     );
     items.add(o);

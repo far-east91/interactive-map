@@ -1,0 +1,570 @@
+[
+ {
+  "name": "Sri Uthira Kaliamman Temple Bukit Serindit",
+  "area": "duyong",
+  "district": "ddn",
+  "x": 102.26549,
+  "y": 2.204945,
+  "kind": "place_of_worship"
+ },
+ {
+  "name": "Sekolah Kebangsaan (Perempuan) Durian Daun",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.257158,
+  "y": 2.205999,
+  "kind": "school"
+ },
+ {
+  "name": "Sekolah Jenis Kebangsaan (Cina) Siang Lin",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.257547,
+  "y": 2.204938,
+  "kind": "school"
+ },
+ {
+  "name": "Sekolah Jenis Kebangsaan (Cina) Ping Ming",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.253333,
+  "y": 2.206327,
+  "kind": "school"
+ },
+ {
+  "name": "Sekolah Kebangsaan Bukit China",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.256616,
+  "y": 2.203479,
+  "kind": "school"
+ },
+ {
+  "name": "Kampung Pengkalan Rama Tengah",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.25554,
+  "y": 2.206082,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Pangsapuri Pertam Jaya Idaman",
+  "area": "duyong",
+  "district": "sbk",
+  "x": 102.276868,
+  "y": 2.192546,
+  "kind": "residential"
+ },
+ {
+  "name": "Sekolah Kebangsaan Semabok",
+  "area": "duyong",
+  "district": "sbk",
+  "x": 102.281025,
+  "y": 2.195848,
+  "kind": "school"
+ },
+ {
+  "name": "SK Pendidikan Khas Melaka",
+  "area": "duyong",
+  "district": "kps",
+  "x": 102.283,
+  "y": 2.209,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Kampung Durian Daun Dalam",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.258545,
+  "y": 2.205839,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Pangsapuri Bukit Serindit",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.261922,
+  "y": 2.203955,
+  "kind": "residential"
+ },
+ {
+  "name": "Kg Pengkalan Rama Tengah",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.25554,
+  "y": 2.206082,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Klinik Komuniti Duyung",
+  "area": "duyong",
+  "district": "sdy",
+  "x": 102.307746,
+  "y": 2.203171,
+  "kind": "clinic"
+ },
+ {
+  "name": "Dewan MBMB Durian Daun",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.254574,
+  "y": 2.206716,
+  "kind": "community_centre"
+ },
+ {
+  "name": "Pengkalan Rama Tengah",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.256,
+  "y": 2.2055,
+  "kind": "polling district"
+ },
+ {
+  "name": "Taman Semabok Perdana",
+  "area": "duyong",
+  "district": "sbk",
+  "x": 102.273789,
+  "y": 2.20346,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kg Durian Daun Dalam",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.258545,
+  "y": 2.205839,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Taman Duyong Bestari",
+  "area": "duyong",
+  "district": "sdy",
+  "x": 102.30872,
+  "y": 2.202666,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Taman Duyong Permai",
+  "area": "duyong",
+  "district": "pht",
+  "x": 102.297157,
+  "y": 2.209347,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Taman Seri Duyong 2",
+  "area": "duyong",
+  "district": "sdy",
+  "x": 102.307472,
+  "y": 2.202482,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "SK (P) Durian Daun",
+  "area": "duyong",
+  "district": "ddn",
+  "x": 102.2605,
+  "y": 2.2095,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Taman Mata Kuching",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.254888,
+  "y": 2.209379,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kg Padang Semabok",
+  "area": "duyong",
+  "district": "kps",
+  "x": 102.283,
+  "y": 2.208,
+  "kind": "polling district"
+ },
+ {
+  "name": "Perigi Hang Tuah",
+  "area": "duyong",
+  "district": "pht",
+  "x": 102.293,
+  "y": 2.2025,
+  "kind": "polling district"
+ },
+ {
+  "name": "SK Seri Duyong",
+  "area": "duyong",
+  "district": "sdy",
+  "x": 102.307,
+  "y": 2.206,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Pengkalan Rama",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.256,
+  "y": 2.2055,
+  "kind": "alias"
+ },
+ {
+  "name": "Padang Semabok",
+  "area": "duyong",
+  "district": "kps",
+  "x": 102.283,
+  "y": 2.208,
+  "kind": "alias"
+ },
+ {
+  "name": "SMK Tun Tijah",
+  "area": "duyong",
+  "district": "prt",
+  "x": 102.2575,
+  "y": 2.205,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Durian Daun",
+  "area": "duyong",
+  "district": "ddn",
+  "x": 102.261,
+  "y": 2.2105,
+  "kind": "polling district"
+ },
+ {
+  "name": "Seri Duyong",
+  "area": "duyong",
+  "district": "sdy",
+  "x": 102.307,
+  "y": 2.205,
+  "kind": "polling district"
+ },
+ {
+  "name": "SK Semabok",
+  "area": "duyong",
+  "district": "sbk",
+  "x": 102.2765,
+  "y": 2.1985,
+  "kind": "relief centre"
+ },
+ {
+  "name": "SK Duyong",
+  "area": "duyong",
+  "district": "pht",
+  "x": 102.2955,
+  "y": 2.2045,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Semabok",
+  "area": "duyong",
+  "district": "sbk",
+  "x": 102.276,
+  "y": 2.198,
+  "kind": "polling district"
+ },
+ {
+  "name": "Duyong",
+  "area": "duyong",
+  "district": null,
+  "x": 102.282281,
+  "y": 2.202854,
+  "kind": "dun"
+ },
+ {
+  "name": "Duyung",
+  "area": "duyong",
+  "district": null,
+  "x": 102.282281,
+  "y": 2.202854,
+  "kind": "alias"
+ },
+ {
+  "name": "Taman Presint 1 @ Molek Residen",
+  "area": "molek",
+  "district": "blt",
+  "x": 102.338389,
+  "y": 2.23061,
+  "kind": "residential"
+ },
+ {
+  "name": "Sekolah Kebangsaan Paya Dalam",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.350612,
+  "y": 2.193417,
+  "kind": "school"
+ },
+ {
+  "name": "SRA (JAIM) Pengkalan Minyak",
+  "area": "molek",
+  "district": "pmy",
+  "x": 102.3045,
+  "y": 2.1885,
+  "kind": "relief centre"
+ },
+ {
+  "name": "SK Bendahara Seri Maharaja",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.3615,
+  "y": 2.1885,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Taman Tambak Paya Permai",
+  "area": "molek",
+  "district": "blt",
+  "x": 102.33476,
+  "y": 2.217831,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Taman Seri Paya Dalam",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.349979,
+  "y": 2.198574,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kampung Bukit Gadong",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.347496,
+  "y": 2.199933,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kampung Bukit Nibong",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.360615,
+  "y": 2.193695,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Taman Pengkalan Jaya",
+  "area": "molek",
+  "district": "blt",
+  "x": 102.316893,
+  "y": 2.225581,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kampung Bukit Durian",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.349374,
+  "y": 2.186184,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Kampung Bukit Kecil",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.340865,
+  "y": 2.196931,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Kampung Batu Putih",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.34152,
+  "y": 2.203964,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Kampung Surau Batu",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.347249,
+  "y": 2.202726,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kampung Paya Dalam",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.349632,
+  "y": 2.19314,
+  "kind": "hamlet"
+ },
+ {
+  "name": "SJK (C) Tiang Dua",
+  "area": "molek",
+  "district": "tdu",
+  "x": 102.3855,
+  "y": 2.2285,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Pengkalan Minyak",
+  "area": "molek",
+  "district": "pmy",
+  "x": 102.305,
+  "y": 2.188,
+  "kind": "polling district"
+ },
+ {
+  "name": "SK Bukit Lintang",
+  "area": "molek",
+  "district": "blt",
+  "x": 102.3305,
+  "y": 2.2245,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Kg Bukit Gadong",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.347496,
+  "y": 2.199933,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kg Bukit Nibong",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.360615,
+  "y": 2.193695,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Kg Bukit Durian",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.349374,
+  "y": 2.186184,
+  "kind": "hamlet"
+ },
+ {
+  "name": "SK Tambak Paya",
+  "area": "molek",
+  "district": "tpy",
+  "x": 102.3215,
+  "y": 2.2035,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Kg Bukit Kecil",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.340865,
+  "y": 2.196931,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Kg Ayer Molek",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.342,
+  "y": 2.205,
+  "kind": "polling district"
+ },
+ {
+  "name": "Bukit Lintang",
+  "area": "molek",
+  "district": "blt",
+  "x": 102.33,
+  "y": 2.224,
+  "kind": "polling district"
+ },
+ {
+  "name": "SK Ayer Molek",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.3425,
+  "y": 2.2055,
+  "kind": "relief centre"
+ },
+ {
+  "name": "SK Paya Dalam",
+  "area": "molek",
+  "district": "pdl",
+  "x": 102.3605,
+  "y": 2.2235,
+  "kind": "relief centre"
+ },
+ {
+  "name": "Kg Batu Putih",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.34152,
+  "y": 2.203964,
+  "kind": "hamlet"
+ },
+ {
+  "name": "Kg Surau Batu",
+  "area": "molek",
+  "district": "kam",
+  "x": 102.347249,
+  "y": 2.202726,
+  "kind": "neighbourhood"
+ },
+ {
+  "name": "Kg Paya Dalam",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.349632,
+  "y": 2.19314,
+  "kind": "hamlet"
+ },
+ {
+  "name": "SMK Air Molek",
+  "area": "molek",
+  "district": "tpy",
+  "x": 102.329475,
+  "y": 2.197607,
+  "kind": "school"
+ },
+ {
+  "name": "Tambak Paya",
+  "area": "molek",
+  "district": "tpy",
+  "x": 102.322,
+  "y": 2.203,
+  "kind": "polling district"
+ },
+ {
+  "name": "Ayer Molek",
+  "area": "molek",
+  "district": null,
+  "x": 102.341149,
+  "y": 2.205684,
+  "kind": "dun"
+ },
+ {
+  "name": "Paya Dalam",
+  "area": "molek",
+  "district": "pdl",
+  "x": 102.36,
+  "y": 2.223,
+  "kind": "polling district"
+ },
+ {
+  "name": "Tiang Dua",
+  "area": "molek",
+  "district": "tdu",
+  "x": 102.385,
+  "y": 2.228,
+  "kind": "polling district"
+ },
+ {
+  "name": "Air Molek",
+  "area": "molek",
+  "district": null,
+  "x": 102.341149,
+  "y": 2.205684,
+  "kind": "alias"
+ },
+ {
+  "name": "Kandang",
+  "area": "molek",
+  "district": "kdg",
+  "x": 102.362,
+  "y": 2.188,
+  "kind": "polling district"
+ }
+]

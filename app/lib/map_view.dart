@@ -7,6 +7,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
+import 'public_reports.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'weather.dart';
@@ -23,6 +24,7 @@ class AdunMapView extends StatefulWidget {
   final void Function(ReliefCentre) onPps;
   final void Function(FloodZone) onZone;
   final void Function(double x, double y) onPick;
+  final void Function(PublicItem) onPublic;
   final Future<void> Function() onReady;
 
   const AdunMapView({
@@ -37,6 +39,7 @@ class AdunMapView extends StatefulWidget {
     required this.onPps,
     required this.onZone,
     required this.onPick,
+    required this.onPublic,
     required this.onReady,
   });
 
@@ -142,6 +145,7 @@ class AdunMapViewState extends State<AdunMapView> {
   final _cases = <int, Report>{};
   final _pps = <int, ReliefCentre>{};
   final _zones = <int, FloodZone>{};
+  final _public = <int, PublicItem>{};
 
   AppState get s => widget.state;
 
@@ -298,6 +302,23 @@ class AdunMapViewState extends State<AdunMapView> {
         tp.paint(cv, Offset(14 - tp.width / 2, 14 - tp.height / 2));
       });
     }
+    for (final e in publicCategories.entries) {
+      await add('pub-${e.key}', 30, 30, (cv) {
+        final rr = RRect.fromRectAndRadius(const Rect.fromLTWH(3, 3, 24, 24), const Radius.circular(5));
+        cv.drawRRect(rr.shift(const Offset(0, 1)), shadow);
+        cv.drawRRect(rr, white);
+        cv.drawRRect(rr.deflate(2), Paint()..color = Color(e.value.$2));
+        final line = Paint()
+          ..color = Colors.white
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round;
+        cv.drawRect(const Rect.fromLTWH(9, 9, 6, 5), Paint()..color = Colors.white);
+        cv.drawLine(const Offset(17.5, 10), const Offset(21, 10), line);
+        cv.drawLine(const Offset(17.5, 13.5), const Offset(21, 13.5), line);
+        cv.drawLine(const Offset(9, 17.5), const Offset(21, 17.5), line);
+        cv.drawLine(const Offset(9, 21), const Offset(21, 21), line);
+      });
+    }
     await add('pin', 36, 46, (cv) {
       final p = Path()
         ..moveTo(18, 45)
@@ -316,7 +337,7 @@ class AdunMapViewState extends State<AdunMapView> {
     final c = _c!;
     await _addImages();
     final empty = _fc([]);
-    for (final id in ['zones', 'zonesw', 'others', 'districts', 'outline', 'veil', 'labels', 'pps', 'cases', 'pin', 'me']) {
+    for (final id in ['zones', 'zonesw', 'others', 'districts', 'outline', 'veil', 'labels', 'public', 'pps', 'cases', 'pin', 'me']) {
       await c.addGeoJsonSource(id, empty);
     }
     const below = 'roads';
@@ -353,6 +374,10 @@ class AdunMapViewState extends State<AdunMapView> {
           textOffset: [0, 1.4],
         ),
         enableInteraction: false);
+    await c.addSymbolLayer(
+        'public',
+        'public-icon',
+        const SymbolLayerProperties(iconImage: ['get', 'icon'], iconAllowOverlap: true, iconIgnorePlacement: true));
     await c.addSymbolLayer(
         'pps',
         'pps-icon',
@@ -438,6 +463,7 @@ class AdunMapViewState extends State<AdunMapView> {
     _cases.clear();
     _pps.clear();
     _zones.clear();
+    _public.clear();
 
     final zones = <Map<String, dynamic>>[], zonesw = <Map<String, dynamic>>[];
     if (s.layers['flood']!) {
@@ -498,6 +524,22 @@ class AdunMapViewState extends State<AdunMapView> {
     await c.setGeoJsonSource('outline', _fc(outline));
     await c.setGeoJsonSource('veil', _fc(veil));
     await c.setGeoJsonSource('labels', _fc(labels));
+    var ui = 0;
+    // Several items often name the same place; fan them out a little so each can be tapped.
+    final perPlace = <String, int>{};
+    final pub = <Map<String, dynamic>>[
+      if (s.isOffice && s.layers['public']!)
+        for (final it in s.publicItems)
+          if (it.status == 'new' && it.isIssue && it.area == area.id)
+            () {
+              final k = perPlace.update(it.place, (v) => v + 1, ifAbsent: () => 0);
+              final a = k * 2.4, r = k == 0 ? 0.0 : 0.00045 + k * 0.00008;
+              return _pt(it.x + math.cos(a) * r, it.y + math.sin(a) * r, {
+                'icon': publicCategories.containsKey(it.category) ? 'pub-${it.category}' : 'pub-other',
+              }, id: _reg(_public, ++ui, it));
+            }(),
+    ];
+    await c.setGeoJsonSource('public', _fc(pub));
     await c.setGeoJsonSource('pps', _fc(pps));
     await c.setGeoJsonSource('cases', _fc(cases));
     await c.setGeoJsonSource('pin', _fc([if (widget.pin != null) _pt(widget.pin![0], widget.pin![1], {})]));
@@ -519,6 +561,9 @@ class AdunMapViewState extends State<AdunMapView> {
       case 'cases-icon':
         final o = _cases[n];
         if (o != null) widget.onCase(o);
+      case 'public-icon':
+        final o = _public[n];
+        if (o != null) widget.onPublic(o);
       case 'pps-icon':
         final o = _pps[n];
         if (o != null) widget.onPps(o);

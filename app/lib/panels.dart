@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
+import 'public_reports.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'weather.dart';
@@ -63,7 +64,9 @@ class ListRow extends StatelessWidget {
   final String sub;
   final Widget? trail;
   final VoidCallback onTap;
-  const ListRow({super.key, required this.lead, required this.title, required this.sub, this.trail, required this.onTap});
+  final int? maxLines;
+  const ListRow(
+      {super.key, required this.lead, required this.title, required this.sub, this.trail, required this.onTap, this.maxLines});
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: onTap,
@@ -76,7 +79,10 @@ class ListRow extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(title,
+                    maxLines: maxLines,
+                    overflow: maxLines == null ? null : TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(sub, style: mutStyle),
               ]),
             ),
@@ -381,6 +387,15 @@ Future<void> showCase(BuildContext context, AppState state, Report o) => showMod
                 if (o.desc != null && o.desc!.isNotEmpty)
                   Padding(padding: const EdgeInsets.only(top: 10), child: Text(o.desc!)),
                 if (o.photo != null) Padding(padding: const EdgeInsets.only(top: 10), child: photoOf(o.photo!)),
+                if (o.link != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.open_in_new_rounded),
+                      label: const Text('Open the source'),
+                      onPressed: () => launchUrl(Uri.parse(o.link!), mode: LaunchMode.externalApplication),
+                    ),
+                  ),
                 if (role == Role.staff) ...[
                   const SizedBox(height: 14),
                   const Text('Update status', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
@@ -464,3 +479,71 @@ Widget _ppsBadge(bool real, double s) => Container(
     );
 
 Widget ppsBadge(bool real, [double s = 24]) => _ppsBadge(real, s);
+
+/// Bottom sheet for one public report: open the source, make a case, or ignore it.
+Future<void> showPublic(BuildContext context, AppState state, PublicItem it,
+        {required void Function(Report) onCase}) =>
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => ListenableBuilder(
+        listenable: state,
+        builder: (ctx, _) {
+          final cat = publicCategories[it.category] ?? publicCategories['other']!;
+          final d = it.date;
+          final district = it.district == null ? null : state.area.district(it.district);
+          Future<void> status(String st) async {
+            final err = await state.setPublicStatus(it, st);
+            if (err != null && ctx.mounted) {
+              ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(err)));
+            }
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Pill(cat.$1, Color(cat.$2)),
+                if (it.status == 'case') Pill('Case ${it.caseId ?? ''}', C.sea),
+                if (it.status == 'ignored') const Pill('Ignored', C.done),
+              ]),
+              const SizedBox(height: 8),
+              Text(it.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.3)),
+              const SizedBox(height: 6),
+              Text(
+                  '${it.source}${d != null ? ' · ${fmtDate(ymd(d))}' : ''} · '
+                  'Place: ${it.place}${district != null ? ' (${district.name})' : ''}',
+                  style: mutStyle),
+              const SizedBox(height: 4),
+              const Text('Found automatically from public news. The map pin is the named place, not an exact address.',
+                  style: mutStyle),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: const Text('Open the source'),
+                onPressed: () => launchUrl(Uri.parse(it.url), mode: LaunchMode.externalApplication),
+              ),
+              const SizedBox(height: 8),
+              if (it.status != 'case')
+                FilledButton.icon(
+                  icon: const Icon(Icons.add_location_alt_rounded),
+                  label: const Text('Make a case'),
+                  onPressed: () {
+                    final o = state.caseFromPublic(it);
+                    Navigator.pop(ctx);
+                    onCase(o);
+                  },
+                ),
+              const SizedBox(height: 8),
+              if (it.status == 'new')
+                TextButton(onPressed: () => status('ignored'), child: const Text('Ignore'))
+              else
+                TextButton(onPressed: () => status('new'), child: const Text('Move back to new')),
+            ]),
+          );
+        },
+      ),
+    );

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'map_view.dart';
 import 'models.dart';
 import 'panels.dart';
+import 'public_reports.dart';
 import 'state.dart';
 import 'theme.dart';
 
@@ -47,7 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) tab = int.tryParse(Uri.base.queryParameters['tab'] ?? '')?.clamp(0, 2) ?? 0;
+    if (kIsWeb) tab = int.tryParse(Uri.base.queryParameters['tab'] ?? '')?.clamp(0, 3) ?? 0;
   }
 
   @override
@@ -216,6 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         onZone: (z) => showZone(context, s, z),
         onPick: _pickAt,
+        onPublic: _openPublic,
         onReady: _syncInset,
       ),
       // Attribution, kept just above the bottom sheet.
@@ -242,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
         left: 8,
         right: 64,
         child: Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final k in s.layers.keys)
+          for (final k in s.layerKeys)
             Material(
               color: Colors.white,
               elevation: 2,
@@ -352,9 +354,11 @@ class _HomeScreenState extends State<HomeScreen> {
   // ---------------------------------------------------------------- panel
 
   Widget _tabs() {
-    const labels = ['Overview', 'Cases', 'Report'];
+    const labels = ['Overview', 'Cases', 'Report', 'Public'];
+    final order = s.isOffice ? [0, 1, 3, 2] : [0, 1, 2];
+    final newPublic = s.publicItems.where((p) => p.status == 'new' && p.isIssue).length;
     return Row(children: [
-      for (var i = 0; i < 3; i++)
+      for (final i in order)
         Expanded(
           child: InkWell(
             onTap: () {
@@ -367,10 +371,24 @@ class _HomeScreenState extends State<HomeScreen> {
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: tab == i ? C.acc : C.line, width: tab == i ? 3 : 1)),
               ),
-              child: Text(
-                i == 1 && s.user?.role == Role.citizen ? 'My reports' : labels[i],
-                style: TextStyle(fontWeight: FontWeight.w600, color: tab == i ? C.ink : C.mut),
-              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                  child: Text(
+                    i == 1 && s.user?.role == Role.citizen ? 'My reports' : labels[i],
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w600, color: tab == i ? C.ink : C.mut),
+                  ),
+                ),
+                if (i == 3 && newPublic > 0) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: C.acc, borderRadius: BorderRadius.circular(99)),
+                    child: Text('$newPublic',
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ]),
             ),
           ),
         ),
@@ -492,6 +510,76 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => _openCase(o),
         ),
     ];
+  }
+
+  List<Widget> _public() {
+    final items = s.publicItems;
+    final upd = s.publicUpdated == null ? null : DateTime.tryParse(s.publicUpdated!)?.toLocal();
+    return [
+      Row(children: [
+        Expanded(child: h2('Public reports')),
+        if (s.publicLoading)
+          const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+        else
+          IconButton(tooltip: 'Refresh', icon: const Icon(Icons.refresh_rounded), onPressed: s.refreshPublic),
+      ]),
+      Text(
+          'News and public posts that name a place in ${area.name}, found automatically. '
+          'Check the source before acting.${upd != null ? ' Checked ${fmtTime(upd)}.' : ''}',
+          style: mutStyle),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        ChoiceChip(
+          label: const Text('Issues only'),
+          selected: !s.publicAll,
+          onSelected: (_) => s.setPublicAll(false),
+        ),
+        ChoiceChip(
+          label: const Text('All mentions'),
+          selected: s.publicAll,
+          onSelected: (_) => s.setPublicAll(true),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      if (s.publicError != null)
+        Lock(edge: C.acc, child: Text(s.publicError!))
+      else if (items.isEmpty && !s.publicLoading)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: Text('Nothing found yet. The server checks the news every 30 minutes.', style: mutStyle),
+        ),
+      for (final it in items) _publicRow(it),
+    ];
+  }
+
+  Widget _publicRow(PublicItem it) {
+    final cat = publicCategories[it.category] ?? publicCategories['other']!;
+    final d = it.date;
+    final district = it.district == null ? null : area.district(it.district);
+    return Opacity(
+      opacity: it.status == 'ignored' ? .5 : 1,
+      child: ListRow(
+        lead: dot(Color(cat.$2)),
+        title: it.title,
+        maxLines: 3,
+        sub: '${cat.$1} · ${it.source} · ${d != null ? fmtDate(ymd(d)) : ''} · ${district?.name ?? (it.place == area.name ? 'Whole ${area.name}' : it.place)}',
+        trail: it.status == 'new'
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Pill(it.status == 'case' ? (it.caseId ?? 'Case') : 'Ignored',
+                    it.status == 'case' ? C.sea : C.done)),
+        onTap: () => _openPublic(it),
+      ),
+    );
+  }
+
+  void _openPublic(PublicItem it) {
+    _focus(it.x, it.y, 15.5);
+    showPublic(context, s, it, onCase: (o) {
+      setState(() => tab = 1);
+      _openCase(o);
+    });
   }
 
   List<Widget> _report() {
@@ -618,7 +706,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _panel({ScrollController? controller, bool handle = false}) {
-    final body = switch (tab) { 0 => _overview(), 1 => _cases(), _ => _report() };
+    final body = switch (tab) { 0 => _overview(), 1 => _cases(), 3 when s.isOffice => _public(), _ => _report() };
     return CustomScrollView(
       controller: controller,
       slivers: [
